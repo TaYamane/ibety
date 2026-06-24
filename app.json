@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "イベティ",
+    "slug": "ibety",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "ibety",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ibety.app"
+    },
+    "android": {
+      "package": "com.ibety.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "supabaseUrl": "",
+      "supabaseAnonKey": ""
+    }
+  }
+}
