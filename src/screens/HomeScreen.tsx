@@ -11,13 +11,11 @@ import SearchBar from '@/components/SearchBar';
 import CategoryChip from '@/components/CategoryChip';
 import SectionHeader from '@/components/SectionHeader';
 import OpportunityCard from '@/components/OpportunityCard';
-import { useApp } from '@/lib/store';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
-  const { user } = useApp();
   const [activeCat, setActiveCat] = useState('all');
 
   // 実データ（Supabase）または モック を取得し、3セクションを派生
@@ -48,13 +46,20 @@ export default function HomeScreen() {
             イベ<Text style={{ color: colors.orange }}>ティ</Text>
           </Text>
           <Pressable
-            onPress={() => navigation.navigate('Auth')}
-            style={styles.bell}
+            onPress={() => navigation.navigate('UsageGuide')}
+            style={styles.helpChip}
             hitSlop={8}
           >
-            <Text style={{ fontSize: 18 }}>{user ? '🔔' : '🔑'}</Text>
+            <Text style={styles.helpChipText}>？使い方</Text>
           </Pressable>
         </View>
+
+        {/* テスト版の案内 */}
+        <Pressable style={styles.testBanner} onPress={() => navigation.navigate('UsageGuide')}>
+          <Text style={styles.testBannerText}>
+            🧪 これはテスト版です。はじめての方は「使い方」をご覧ください ›
+          </Text>
+        </Pressable>
 
         {/* ヒーロー */}
         <View style={styles.hero}>
@@ -155,15 +160,24 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   logo: { fontSize: 24, fontWeight: '900', color: colors.primary },
-  bell: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  helpChip: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow.soft,
   },
+  helpChipText: { fontSize: font.small, fontWeight: '800', color: colors.primary },
+  testBanner: {
+    backgroundColor: colors.yellowSoft,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.sm,
+  },
+  testBannerText: { fontSize: font.small, color: colors.text, fontWeight: '600' },
   hero: {
     backgroundColor: colors.primary,
     borderRadius: radius.xl,

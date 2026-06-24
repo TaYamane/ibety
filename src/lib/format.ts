@@ -1,6 +1,7 @@
 // 表示用フォーマット関数
 
-import { Opportunity, OpportunityStatus, OpportunityType } from '@/types';
+import { ApplicationStatus, Opportunity, OpportunityStatus, OpportunityType } from '@/types';
+import { colors } from '@/lib/theme';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -38,4 +39,37 @@ export const opportunityTypeLabel: Record<OpportunityType, string> = {
   mall: '商業施設',
   office: 'オフィス',
   public_space: '公共スペース',
+};
+
+// ---- 応募ステータス ----------------------------------------------------------
+
+// 「応募中（再応募不可）」とみなすアクティブな状態
+export const ACTIVE_APPLICATION_STATUSES: ApplicationStatus[] = [
+  'pending',
+  'accepted',
+  'cancel_requested',
+];
+
+export function isActiveApplication(status: ApplicationStatus): boolean {
+  return ACTIVE_APPLICATION_STATUSES.includes(status);
+}
+
+export const applicationStatusLabel: Record<ApplicationStatus, string> = {
+  pending: '申込中',
+  accepted: '出店確定',
+  rejected: '見送り',
+  cancelled_by_vendor: '出店者キャンセル',
+  cancel_requested: 'キャンセル申請中',
+  cancelled_after_acceptance: '確定後キャンセル',
+  no_show: '無断キャンセル',
+};
+
+export const applicationStatusColor: Record<ApplicationStatus, string> = {
+  pending: colors.orange,
+  accepted: colors.green,
+  rejected: colors.textLight,
+  cancelled_by_vendor: colors.textLight,
+  cancel_requested: colors.orange,
+  cancelled_after_acceptance: colors.danger,
+  no_show: colors.danger,
 };

@@ -116,7 +116,20 @@ export interface OpportunityCategory {
   category: string;
 }
 
-export type ApplicationStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
+// 応募ステータス（キャンセルの種類を区別する）
+// pending=申込中 / accepted=出店確定 / rejected=見送り
+// cancelled_by_vendor=出店者キャンセル（pendingからの自由キャンセル・ペナルティなし）
+// cancel_requested=キャンセル申請中（accepted後・主催者確認待ち）
+// cancelled_after_acceptance=確定後キャンセル（キャンセル料・スコア対象）
+// no_show=無断キャンセル（最重ペナルティ・BAN候補）
+export type ApplicationStatus =
+  | 'pending'
+  | 'accepted'
+  | 'rejected'
+  | 'cancelled_by_vendor'
+  | 'cancel_requested'
+  | 'cancelled_after_acceptance'
+  | 'no_show';
 
 export interface VendorApplication {
   id: string;
@@ -125,6 +138,35 @@ export interface VendorApplication {
   status: ApplicationStatus;
   message?: string | null;
   applied_at: string;
+}
+
+// マイページ等で opportunity 情報を結合して扱う
+export interface VendorApplicationWithOpportunity extends VendorApplication {
+  opportunity?: Pick<
+    Opportunity,
+    'id' | 'title' | 'start_date' | 'end_date' | 'status' | 'prefecture' | 'city'
+  > | null;
+}
+
+// 主催者の応募管理画面用（opportunity名 + 出店者名を結合）
+export interface ApplicationForOrganizer extends VendorApplication {
+  opportunity?: Pick<Opportunity, 'id' | 'title'> | null;
+  vendorShopName?: string | null;
+}
+
+// 募集作成/編集フォームの入力値
+export interface OpportunityInput {
+  title: string;
+  opportunity_type: OpportunityType;
+  description?: string | null;
+  prefecture?: string | null;
+  city?: string | null;
+  address?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  application_end_date?: string | null;
+  source_url?: string | null;
+  categories: string[];
 }
 
 export interface SalesReport {
@@ -137,10 +179,28 @@ export interface SalesReport {
   menu_category?: string | null;
   booth_fee?: number | null;
   profit_estimate?: number | null;
+  satisfaction?: number | null; // 満足度 1-5
   comment?: string | null;
   is_private: boolean;
   is_verified: boolean;
   created_at: string;
+}
+
+// マイページの売上履歴用（イベント名を結合）
+export interface SalesReportWithOpportunity extends SalesReport {
+  opportunity?: Pick<Opportunity, 'id' | 'title'> | null;
+}
+
+// 売上報告フォームの入力値
+export interface SalesReportInput {
+  opportunity_id: string;
+  sales_amount: number;
+  booth_fee?: number | null;
+  customer_count?: number | null;
+  weather?: string | null;
+  satisfaction?: number | null;
+  comment?: string | null;
+  is_private: boolean;
 }
 
 export interface VendorReview {

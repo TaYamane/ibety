@@ -4,7 +4,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { colors, font, spacing, radius } from '@/lib/theme';
 import { RootStackParamList } from '@/navigation/types';
 import { opportunities, getOpportunityById } from '@/lib/mockData';
-import { Button, TextField } from '@/components/ui';
+import { Button, TextField, ComingSoonBanner } from '@/components/ui';
 import RatingStars from '@/components/RatingStars';
 
 type Rt = RouteProp<RootStackParamList, 'VendorReview'>;
@@ -48,6 +48,7 @@ export default function VendorReviewScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <ComingSoonBanner label="出店レビューの投稿は準備中です" />
       <Text style={styles.lead}>出店した経験を共有して、他の出店者を応援しよう🙌</Text>
 
       <Text style={styles.fieldLabel}>対象イベント / 出店機会</Text>

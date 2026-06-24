@@ -1,4 +1,4 @@
-// 汎用UIプリミティブ：Button / TextField / Card / Pill
+// 汎用UIプリミティブ：Button / TextField / Card / Pill / ComingSoonBanner
 import React from 'react';
 import {
   Pressable,
@@ -8,8 +8,28 @@ import {
   StyleSheet,
   ViewStyle,
   TextInputProps,
+  Alert,
 } from 'react-native';
 import { colors, radius, font, spacing, shadow } from '@/lib/theme';
+
+// 「準備中」バナー（一部だけ未完成の画面に表示）
+export function ComingSoonBanner({ label }: { label?: string }) {
+  return (
+    <View style={styles.comingSoon}>
+      <Text style={styles.comingSoonText}>
+        🚧 {label ?? 'この機能は準備中です'}（テスト版のため、入力しても保存されません）
+      </Text>
+    </View>
+  );
+}
+
+// 「準備中」アラート（リンク先がまだない導線に使う）
+export function comingSoonAlert(feature?: string) {
+  Alert.alert(
+    '準備中',
+    `${feature ?? 'この機能'}は現在準備中です。クローズドテストの次の段階で公開予定です。`,
+  );
+}
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'accent';
 
@@ -140,4 +160,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   pillText: { fontSize: font.small, fontWeight: '700' },
+  comingSoon: {
+    backgroundColor: colors.yellowSoft,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  comingSoonText: { fontSize: font.small, color: colors.text, fontWeight: '600', lineHeight: 20 },
 });

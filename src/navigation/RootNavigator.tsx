@@ -14,7 +14,12 @@ import VendorProfileScreen from '@/screens/VendorProfileScreen';
 import OrganizerProfileScreen from '@/screens/OrganizerProfileScreen';
 import SalesReportScreen from '@/screens/SalesReportScreen';
 import VendorReviewScreen from '@/screens/VendorReviewScreen';
+import VendorApplicationScreen from '@/screens/VendorApplicationScreen';
+import OrganizerApplicationsScreen from '@/screens/OrganizerApplicationsScreen';
+import OrganizerOpportunitiesScreen from '@/screens/OrganizerOpportunitiesScreen';
+import OrganizerOpportunityFormScreen from '@/screens/OrganizerOpportunityFormScreen';
 import EditRequestScreen from '@/screens/EditRequestScreen';
+import UsageGuideScreen from '@/screens/UsageGuideScreen';
 import MyPageScreen from '@/screens/MyPageScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -119,9 +124,34 @@ export default function RootNavigator() {
           options={{ title: '出店レビュー' }}
         />
         <Stack.Screen
+          name="VendorApplication"
+          component={VendorApplicationScreen}
+          options={{ title: '出店応募' }}
+        />
+        <Stack.Screen
+          name="OrganizerApplications"
+          component={OrganizerApplicationsScreen}
+          options={{ title: '応募管理' }}
+        />
+        <Stack.Screen
+          name="OrganizerOpportunities"
+          component={OrganizerOpportunitiesScreen}
+          options={{ title: '募集管理' }}
+        />
+        <Stack.Screen
+          name="OrganizerOpportunityForm"
+          component={OrganizerOpportunityFormScreen}
+          options={{ title: '募集の作成・編集' }}
+        />
+        <Stack.Screen
           name="EditRequest"
           component={EditRequestScreen}
           options={{ title: '修正依頼' }}
+        />
+        <Stack.Screen
+          name="UsageGuide"
+          component={UsageGuideScreen}
+          options={{ title: '使い方' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

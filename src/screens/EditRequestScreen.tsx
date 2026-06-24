@@ -4,7 +4,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { colors, font, spacing } from '@/lib/theme';
 import { RootStackParamList } from '@/navigation/types';
 import { getOpportunityById } from '@/lib/mockData';
-import { Button, TextField, Pill } from '@/components/ui';
+import { Button, TextField, Pill, ComingSoonBanner } from '@/components/ui';
 import { EditRequestRole, EditRequestType } from '@/types';
 
 type Rt = RouteProp<RootStackParamList, 'EditRequest'>;
@@ -45,6 +45,7 @@ export default function EditRequestScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <ComingSoonBanner label="修正依頼の送信は準備中です" />
       <View style={styles.targetBox}>
         <Text style={styles.targetLabel}>対象イベント</Text>
         <Text style={styles.targetTitle}>{opp?.title ?? '—'}</Text>

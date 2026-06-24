@@ -3,9 +3,23 @@
 // - お気に入りの opportunity ID 集合
 // 本番では Supabase Auth / favorites テーブルに置き換えます。
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { currentUser } from '@/lib/mockData';
-import { User } from '@/types';
+import { ApplicationStatus, User, VendorApplicationWithOpportunity } from '@/types';
+import {
+  fetchMyApplications,
+  createApplication,
+  cancelPendingApplication,
+} from '@/lib/api';
+import { CURRENT_VENDOR_ID } from '@/lib/currentVendor';
+import { isActiveApplication } from '@/lib/format';
 
 interface AppState {
   user: User | null;
@@ -14,13 +28,21 @@ interface AppState {
   favorites: Set<string>;
   toggleFavorite: (opportunityId: string) => void;
   isFavorite: (opportunityId: string) => boolean;
+  // 出店応募
+  applications: VendorApplicationWithOpportunity[];
+  applicationsLoading: boolean;
+  reloadApplications: () => Promise<void>;
+  applyTo: (opportunityId: string, message?: string) => Promise<void>;
+  cancelApplication: (applicationId: string) => Promise<void>;
+  getApplicationStatus: (opportunityId: string) => ApplicationStatus | undefined;
 }
 
 const AppContext = createContext<AppState | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(currentUser); // デモのため初期ログイン済み
-  const [favorites, setFavorites] = useState<Set<string>>(new Set(['opp-1', 'opp-4']));
+  // お気に入りはセッション内で保持（テスターがハートを押して試せる）
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   const signIn = useCallback((email: string) => {
     setUser({ ...currentUser, email });
@@ -42,9 +64,78 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [favorites],
   );
 
+  // ---- 出店応募 ----
+  const [applications, setApplications] = useState<VendorApplicationWithOpportunity[]>([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(true);
+
+  const reloadApplications = useCallback(async () => {
+    setApplicationsLoading(true);
+    try {
+      setApplications(await fetchMyApplications(CURRENT_VENDOR_ID));
+    } finally {
+      setApplicationsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reloadApplications();
+  }, [reloadApplications]);
+
+  const applyTo = useCallback(
+    async (opportunityId: string, message?: string) => {
+      await createApplication(opportunityId, CURRENT_VENDOR_ID, message);
+      await reloadApplications();
+    },
+    [reloadApplications],
+  );
+
+  const cancelApplication = useCallback(
+    async (applicationId: string) => {
+      await cancelPendingApplication(applicationId);
+      await reloadApplications();
+    },
+    [reloadApplications],
+  );
+
+  const getApplicationStatus = useCallback(
+    (opportunityId: string): ApplicationStatus | undefined => {
+      const a = applications.find(
+        (x) => x.opportunity_id === opportunityId && isActiveApplication(x.status),
+      );
+      return a?.status;
+    },
+    [applications],
+  );
+
   const value = useMemo(
-    () => ({ user, signIn, signOut, favorites, toggleFavorite, isFavorite }),
-    [user, signIn, signOut, favorites, toggleFavorite, isFavorite],
+    () => ({
+      user,
+      signIn,
+      signOut,
+      favorites,
+      toggleFavorite,
+      isFavorite,
+      applications,
+      applicationsLoading,
+      reloadApplications,
+      applyTo,
+      cancelApplication,
+      getApplicationStatus,
+    }),
+    [
+      user,
+      signIn,
+      signOut,
+      favorites,
+      toggleFavorite,
+      isFavorite,
+      applications,
+      applicationsLoading,
+      reloadApplications,
+      applyTo,
+      cancelApplication,
+      getApplicationStatus,
+    ],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

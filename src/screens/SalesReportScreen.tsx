@@ -12,7 +12,11 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { colors, font, spacing, radius } from '@/lib/theme';
 import { RootStackParamList } from '@/navigation/types';
 import { opportunities, getOpportunityById } from '@/lib/mockData';
+import { createSalesReport } from '@/lib/api';
+import { CURRENT_VENDOR_ID } from '@/lib/currentVendor';
+import { SalesReportInput } from '@/types';
 import { Button, TextField } from '@/components/ui';
+import RatingStars from '@/components/RatingStars';
 
 type Rt = RouteProp<RootStackParamList, 'SalesReport'>;
 
@@ -27,23 +31,44 @@ export default function SalesReportScreen() {
   const [customers, setCustomers] = useState('');
   const [boothFee, setBoothFee] = useState('');
   const [weather, setWeather] = useState(weathers[0]);
+  const [satisfaction, setSatisfaction] = useState(0);
   const [comment, setComment] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const selected = getOpportunityById(oppId);
   const profit =
     sales && boothFee ? Number(sales) - Number(boothFee) : sales ? Number(sales) : null;
 
-  const submit = () => {
+  const submit = async () => {
     if (!sales) {
       Alert.alert('入力エラー', '売上金額を入力してください。');
       return;
     }
-    Alert.alert(
-      '登録完了',
-      `「${selected?.title}」の売上報告を登録しました。${isPrivate ? '（非公開）' : '（公開）'}`,
-      [{ text: 'OK', onPress: () => navigation.goBack() }],
-    );
+    const input: SalesReportInput = {
+      opportunity_id: oppId,
+      sales_amount: Number(sales),
+      booth_fee: boothFee ? Number(boothFee) : null,
+      customer_count: customers ? Number(customers) : null,
+      weather,
+      satisfaction: satisfaction || null,
+      comment: comment.trim() || null,
+      is_private: isPrivate,
+    };
+    setSubmitting(true);
+    try {
+      const result = await createSalesReport(input, CURRENT_VENDOR_ID);
+      if (!result) throw new Error('failed');
+      Alert.alert(
+        '登録完了',
+        `「${selected?.title}」の売上を記録しました。${isPrivate ? '（非公開）' : '（公開）'}`,
+        [{ text: 'OK', onPress: () => navigation.goBack() }],
+      );
+    } catch (e) {
+      Alert.alert('エラー', '登録に失敗しました。時間をおいて再度お試しください。');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -121,9 +146,15 @@ export default function SalesReportScreen() {
         ))}
       </View>
 
+      <Text style={[styles.fieldLabel, { marginTop: spacing.lg }]}>満足度</Text>
+      <View style={styles.satisfactionRow}>
+        <RatingStars value={satisfaction} size={32} onChange={setSatisfaction} />
+        {satisfaction > 0 && <Text style={styles.satisfactionValue}>{satisfaction} / 5</Text>}
+      </View>
+
       <View style={{ height: spacing.lg }} />
       <TextField
-        label="コメント"
+        label="メモ"
         value={comment}
         onChangeText={setComment}
         placeholder="当日の様子や気づきを記録..."
@@ -142,7 +173,11 @@ export default function SalesReportScreen() {
         />
       </View>
 
-      <Button label="売上を登録する" onPress={submit} />
+      <Button
+        label={submitting ? '登録中…' : '売上を登録する'}
+        disabled={submitting}
+        onPress={submit}
+      />
       <View style={{ height: spacing.xl }} />
     </ScrollView>
   );
@@ -190,6 +225,8 @@ const styles = StyleSheet.create({
   },
   weatherActive: { backgroundColor: colors.primary },
   weatherText: { fontSize: font.small, fontWeight: '700', color: colors.textMuted },
+  satisfactionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
+  satisfactionValue: { fontSize: font.body, fontWeight: '800', color: colors.text },
   privacyRow: {
     flexDirection: 'row',
     alignItems: 'center',

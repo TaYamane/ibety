@@ -10,6 +10,14 @@ import {
   SalesReport,
   User,
   Vendor,
+  VendorApplication,
+  VendorApplicationWithOpportunity,
+  ApplicationForOrganizer,
+  ApplicationStatus,
+  OpportunityInput,
+  OpportunityStatus,
+  SalesReportInput,
+  SalesReportWithOpportunity,
   VendorReview,
   Venue,
 } from '@/types';
@@ -589,3 +597,251 @@ export const nearbyOpportunities = opportunities.filter(
 
 // 出店募集中
 export const recruitingOpportunities = opportunities.filter((o) => o.applicationOpen);
+
+// ---- 出店応募（モック・インメモリ） ----------------------------------------
+// Supabase 未接続時の応募データ。アプリ実行中のみ保持され、再起動でリセットされます。
+import { isActiveApplication } from '@/lib/format';
+
+let mockIdCounter = 1;
+// デモ用の初期応募データ（モック時のみ）。
+// vendor-1=current vendor / vendor-2=カフェひなた。org-1 が opp-1/opp-5/opp-10 を主催。
+export const mockApplications: VendorApplication[] = [
+  {
+    id: 'mock-app-seed-1',
+    opportunity_id: 'opp-1', // org-1
+    vendor_id: 'vendor-1',
+    status: 'accepted',
+    message: null,
+    applied_at: '2026-06-01T10:00:00Z',
+  },
+  {
+    id: 'mock-app-seed-2',
+    opportunity_id: 'opp-3', // org-4（current vendorの申込中）
+    vendor_id: 'vendor-1',
+    status: 'pending',
+    message: '焼き菓子で出店希望です',
+    applied_at: '2026-06-10T10:00:00Z',
+  },
+  {
+    id: 'mock-app-seed-3',
+    opportunity_id: 'opp-5', // org-1（主催者が承認/見送りする対象）
+    vendor_id: 'vendor-2',
+    status: 'pending',
+    message: 'ドリンクで出店希望です',
+    applied_at: '2026-06-12T10:00:00Z',
+  },
+  {
+    id: 'mock-app-seed-4',
+    opportunity_id: 'opp-10', // org-1（キャンセル申請中）
+    vendor_id: 'vendor-2',
+    status: 'cancel_requested',
+    message: null,
+    applied_at: '2026-06-08T10:00:00Z',
+  },
+];
+
+function toWithOpportunity(a: VendorApplication): VendorApplicationWithOpportunity {
+  const opp = getOpportunityById(a.opportunity_id);
+  return {
+    ...a,
+    opportunity: opp
+      ? {
+          id: opp.id,
+          title: opp.title,
+          start_date: opp.start_date,
+          end_date: opp.end_date,
+          status: opp.status,
+          prefecture: opp.prefecture,
+          city: opp.city,
+        }
+      : null,
+  };
+}
+
+export function mockGetMyApplications(vendorId: string): VendorApplicationWithOpportunity[] {
+  return mockApplications
+    .filter((a) => a.vendor_id === vendorId)
+    .sort((a, b) => b.applied_at.localeCompare(a.applied_at))
+    .map(toWithOpportunity);
+}
+
+export function mockGetMyApplicationForOpportunity(
+  opportunityId: string,
+  vendorId: string,
+): VendorApplication | null {
+  return (
+    mockApplications.find(
+      (a) =>
+        a.opportunity_id === opportunityId &&
+        a.vendor_id === vendorId &&
+        isActiveApplication(a.status),
+    ) ?? null
+  );
+}
+
+export function mockCreateApplication(
+  opportunityId: string,
+  vendorId: string,
+  message?: string,
+): VendorApplication {
+  // 既にアクティブな応募があればそれを返す（二重応募防止）
+  const existing = mockGetMyApplicationForOpportunity(opportunityId, vendorId);
+  if (existing) return existing;
+
+  const app: VendorApplication = {
+    id: `mock-app-${mockIdCounter++}`,
+    opportunity_id: opportunityId,
+    vendor_id: vendorId,
+    status: 'pending',
+    message: message ?? null,
+    applied_at: new Date().toISOString(),
+  };
+  mockApplications.push(app);
+  return app;
+}
+
+// pending のみ自由キャンセル可（cancelled_by_vendor）
+export function mockCancelPendingApplication(applicationId: string): boolean {
+  const app = mockApplications.find((a) => a.id === applicationId);
+  if (!app || app.status !== 'pending') return false;
+  app.status = 'cancelled_by_vendor';
+  return true;
+}
+
+// ---- 主催者側（応募管理） --------------------------------------------------
+// 指定主催者が主催する opportunity への応募一覧（出店者名・イベント名を結合）
+export function mockGetOrganizerApplications(organizerId: string): ApplicationForOrganizer[] {
+  return mockApplications
+    .filter((a) => getOpportunityById(a.opportunity_id)?.organizer_id === organizerId)
+    .sort((a, b) => b.applied_at.localeCompare(a.applied_at))
+    .map((a) => {
+      const opp = getOpportunityById(a.opportunity_id);
+      return {
+        ...a,
+        opportunity: opp ? { id: opp.id, title: opp.title } : null,
+        vendorShopName: vendorsById[a.vendor_id]?.shop_name ?? null,
+      };
+    });
+}
+
+// ステータス更新（requiredFrom を満たす場合のみ。主催者の承認/見送り/キャンセル承認に使用）
+export function mockUpdateApplicationStatus(
+  applicationId: string,
+  newStatus: ApplicationStatus,
+  requiredFrom?: ApplicationStatus,
+): boolean {
+  const app = mockApplications.find((a) => a.id === applicationId);
+  if (!app) return false;
+  if (requiredFrom && app.status !== requiredFrom) return false;
+  app.status = newStatus;
+  return true;
+}
+
+// ---- 主催者側（募集の作成・編集・停止/再開） ------------------------------
+let mockOppCounter = 1;
+
+export function mockGetOrganizerOpportunities(organizerId: string): OpportunityWithRelations[] {
+  return opportunities
+    .filter((o) => o.organizer_id === organizerId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export function mockCreateOpportunity(
+  input: OpportunityInput,
+  organizerId: string,
+): OpportunityWithRelations {
+  const now = new Date().toISOString();
+  const opp: OpportunityWithRelations = {
+    id: `mock-opp-${mockOppCounter++}`,
+    organizer_id: organizerId,
+    venue_id: null,
+    title: input.title,
+    opportunity_type: input.opportunity_type,
+    description: input.description ?? null,
+    prefecture: input.prefecture ?? null,
+    city: input.city ?? null,
+    address: input.address ?? null,
+    latitude: null,
+    longitude: null,
+    start_date: input.start_date ?? null,
+    end_date: input.end_date ?? null,
+    application_start_date: null,
+    application_end_date: input.application_end_date ?? null,
+    status: 'open',
+    source_type: 'organizer_submitted',
+    source_url: input.source_url ?? null,
+    is_verified: false,
+    created_at: now,
+    updated_at: now,
+    organizer: organizersById[organizerId] ?? null,
+    venue: null,
+    categories: input.categories,
+    applicationOpen: true,
+  };
+  opportunities.unshift(opp);
+  return opp;
+}
+
+export function mockUpdateOpportunity(id: string, input: OpportunityInput): boolean {
+  const opp = opportunities.find((o) => o.id === id);
+  if (!opp) return false;
+  opp.title = input.title;
+  opp.opportunity_type = input.opportunity_type;
+  opp.description = input.description ?? null;
+  opp.prefecture = input.prefecture ?? null;
+  opp.city = input.city ?? null;
+  opp.address = input.address ?? null;
+  opp.start_date = input.start_date ?? null;
+  opp.end_date = input.end_date ?? null;
+  opp.application_end_date = input.application_end_date ?? null;
+  opp.source_url = input.source_url ?? null;
+  opp.categories = input.categories;
+  opp.updated_at = new Date().toISOString();
+  return true;
+}
+
+export function mockSetOpportunityStatus(id: string, status: OpportunityStatus): boolean {
+  const opp = opportunities.find((o) => o.id === id);
+  if (!opp) return false;
+  opp.status = status;
+  opp.applicationOpen = status === 'open';
+  opp.updated_at = new Date().toISOString();
+  return true;
+}
+
+// ---- 出店者の売上報告（登録・履歴） ---------------------------------------
+let mockSalesCounter = 1;
+
+export function mockGetMySalesReports(vendorId: string): SalesReportWithOpportunity[] {
+  return salesReports
+    .filter((s) => s.vendor_id === vendorId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((s) => {
+      const opp = getOpportunityById(s.opportunity_id);
+      return { ...s, opportunity: opp ? { id: opp.id, title: opp.title } : null };
+    });
+}
+
+export function mockCreateSalesReport(input: SalesReportInput, vendorId: string): SalesReport {
+  const report: SalesReport = {
+    id: `mock-sales-${mockSalesCounter++}`,
+    opportunity_id: input.opportunity_id,
+    vendor_id: vendorId,
+    sales_amount: input.sales_amount,
+    customer_count: input.customer_count ?? null,
+    weather: input.weather ?? null,
+    menu_category: null,
+    booth_fee: input.booth_fee ?? null,
+    profit_estimate:
+      input.sales_amount != null
+        ? input.sales_amount - (input.booth_fee ?? 0)
+        : null,
+    satisfaction: input.satisfaction ?? null,
+    comment: input.comment ?? null,
+    is_private: input.is_private,
+    is_verified: false,
+    created_at: new Date().toISOString(),
+  };
+  salesReports.unshift(report);
+  return report;
+}

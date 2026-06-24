@@ -10,11 +10,25 @@ import {
   fetchOpportunityById,
   fetchSalesReports,
   fetchVendorReviews,
+  fetchOrganizerApplications,
+  approveApplication,
+  rejectApplication,
+  approveCancellation,
+  fetchOrganizerOpportunities,
+  setOpportunityStatus,
+  fetchMySalesReports,
   type DataSource,
   type SalesReportWithVendor,
   type VendorReviewWithVendor,
 } from '@/lib/api';
-import { OpportunityWithRelations } from '@/types';
+import {
+  ApplicationForOrganizer,
+  OpportunityStatus,
+  OpportunityWithRelations,
+  SalesReportWithOpportunity,
+} from '@/types';
+import { CURRENT_ORGANIZER_ID } from '@/lib/currentOrganizer';
+import { CURRENT_VENDOR_ID } from '@/lib/currentVendor';
 
 interface ListState {
   data: OpportunityWithRelations[];
@@ -122,6 +136,140 @@ export function useOpportunityDetail(id: string): DetailFullState {
   }, [load]);
 
   return { opportunity, sales, reviews, loading, error, reload: load };
+}
+
+interface OrganizerApplicationsState {
+  applications: ApplicationForOrganizer[];
+  loading: boolean;
+  error: string | null;
+  reload: () => Promise<void>;
+  approve: (applicationId: string) => Promise<void>;
+  reject: (applicationId: string) => Promise<void>;
+  approveCancel: (applicationId: string) => Promise<void>;
+}
+
+// 主催者の応募管理用フック
+export function useOrganizerApplications(): OrganizerApplicationsState {
+  const [applications, setApplications] = useState<ApplicationForOrganizer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setApplications(await fetchOrganizerApplications(CURRENT_ORGANIZER_ID));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '取得に失敗しました');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const approve = useCallback(
+    async (id: string) => {
+      await approveApplication(id);
+      await reload();
+    },
+    [reload],
+  );
+  const reject = useCallback(
+    async (id: string) => {
+      await rejectApplication(id);
+      await reload();
+    },
+    [reload],
+  );
+  const approveCancel = useCallback(
+    async (id: string) => {
+      await approveCancellation(id);
+      await reload();
+    },
+    [reload],
+  );
+
+  return { applications, loading, error, reload, approve, reject, approveCancel };
+}
+
+interface OrganizerOpportunitiesState {
+  opportunities: OpportunityWithRelations[];
+  loading: boolean;
+  error: string | null;
+  reload: () => Promise<void>;
+  setStatus: (id: string, status: OpportunityStatus) => Promise<void>;
+}
+
+// 主催者の募集一覧＋停止/再開
+export function useOrganizerOpportunities(): OrganizerOpportunitiesState {
+  const [opportunities, setOpportunities] = useState<OpportunityWithRelations[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setOpportunities(await fetchOrganizerOpportunities(CURRENT_ORGANIZER_ID));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '取得に失敗しました');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const setStatus = useCallback(
+    async (id: string, status: OpportunityStatus) => {
+      await setOpportunityStatus(id, status);
+      await reload();
+    },
+    [reload],
+  );
+
+  return { opportunities, loading, error, reload, setStatus };
+}
+
+interface MySalesState {
+  reports: SalesReportWithOpportunity[];
+  loading: boolean;
+  error: string | null;
+  reload: () => Promise<void>;
+  totalSales: number;
+  count: number;
+}
+
+// 出店者の売上履歴
+export function useMySalesReports(): MySalesState {
+  const [reports, setReports] = useState<SalesReportWithOpportunity[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setReports(await fetchMySalesReports(CURRENT_VENDOR_ID));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '取得に失敗しました');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const totalSales = reports.reduce((s, r) => s + (r.sales_amount ?? 0), 0);
+
+  return { reports, loading, error, reload, totalSales, count: reports.length };
 }
 
 interface ConnectionState {

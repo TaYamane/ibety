@@ -8,6 +8,7 @@ import {
   Pressable,
   Linking,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -15,11 +16,14 @@ import { colors, font, spacing, radius, shadow } from '@/lib/theme';
 import { RootStackParamList } from '@/navigation/types';
 import { opportunityImages } from '@/lib/mockData';
 import { useOpportunityDetail } from '@/lib/hooks/useOpportunities';
+import { useApp } from '@/lib/store';
 import {
   formatDateRange,
   formatDate,
   formatYen,
   opportunityTypeLabel,
+  applicationStatusLabel,
+  applicationStatusColor,
 } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge';
 import FavoriteButton from '@/components/FavoriteButton';
@@ -34,6 +38,7 @@ export default function OpportunityDetailScreen() {
   const { id } = useRoute<Rt>().params;
   // 実データ（Supabase）または モック を取得。売上・レビューも同時取得。
   const { opportunity: opp, sales, reviews, loading, error } = useOpportunityDetail(id);
+  const { applications, getApplicationStatus, applyTo, cancelApplication } = useApp();
 
   if (loading) {
     return (
@@ -75,6 +80,30 @@ export default function OpportunityDetailScreen() {
       : 0;
 
   const openUrl = (url?: string | null) => url && Linking.openURL(url);
+
+  // 自分の応募状況（アクティブな応募があれば status を返す）
+  const myStatus = getApplicationStatus(opp.id);
+  const myPendingApp = applications.find(
+    (a) => a.opportunity_id === opp.id && a.status === 'pending',
+  );
+
+  const confirmCancelPending = () => {
+    Alert.alert('応募の取り消し', '申込中の応募を取り消します。よろしいですか？', [
+      { text: 'やめる', style: 'cancel' },
+      {
+        text: '取り消す',
+        style: 'destructive',
+        onPress: () => myPendingApp && cancelApplication(myPendingApp.id),
+      },
+    ]);
+  };
+
+  const showAcceptedCancelNotice = () => {
+    Alert.alert(
+      'キャンセルについて',
+      '確定後のキャンセルにはキャンセル申請が必要です。\n\nキャンセル料・出店者スコア低下の対象となります。直前・無断キャンセルはアカウント制限の対象です。\n\n（キャンセル申請機能は今後提供予定です）',
+    );
+  };
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: spacing.xxl }}>
@@ -145,13 +174,36 @@ export default function OpportunityDetailScreen() {
               </Text>
             )}
           </Card>
+          {/* 応募状況に応じたアクション */}
+          {myStatus && (
+            <View style={styles.myStatusRow}>
+              <Text style={styles.myStatusLabel}>あなたの応募状況</Text>
+              <View
+                style={[styles.myStatusBadge, { backgroundColor: applicationStatusColor[myStatus] + '22' }]}
+              >
+                <Text style={[styles.myStatusText, { color: applicationStatusColor[myStatus] }]}>
+                  {applicationStatusLabel[myStatus]}
+                </Text>
+              </View>
+            </View>
+          )}
+
           <View style={{ marginTop: spacing.md }}>
-            <Button
-              label={opp.applicationOpen ? '出店を応募する' : '募集は終了しました'}
-              variant={opp.applicationOpen ? 'secondary' : 'ghost'}
-              disabled={!opp.applicationOpen}
-              onPress={() => navigation.navigate('VendorReview', { opportunityId: opp.id })}
-            />
+            {myStatus === 'pending' ? (
+              <Button label="応募を取り消す" variant="outline" onPress={confirmCancelPending} />
+            ) : myStatus === 'accepted' ? (
+              <Button label="キャンセルする" variant="outline" onPress={showAcceptedCancelNotice} />
+            ) : myStatus === 'cancel_requested' ? (
+              <Button label="キャンセル申請中" variant="ghost" disabled onPress={() => {}} />
+            ) : opp.applicationOpen ? (
+              <Button
+                label="出店を応募する"
+                variant="secondary"
+                onPress={() => navigation.navigate('VendorApplication', { opportunityId: opp.id })}
+              />
+            ) : (
+              <Button label="募集は終了しました" variant="ghost" disabled onPress={() => {}} />
+            )}
           </View>
         </View>
 
@@ -316,6 +368,15 @@ const styles = StyleSheet.create({
   linkArrow: { fontSize: 22, color: colors.textLight },
   recruitStatus: { fontSize: font.body, fontWeight: '800', color: colors.text },
   recruitMeta: { fontSize: font.small, color: colors.textMuted, marginTop: 6 },
+  myStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+  },
+  myStatusLabel: { fontSize: font.small, color: colors.textMuted, fontWeight: '700' },
+  myStatusBadge: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
+  myStatusText: { fontSize: font.small, fontWeight: '800' },
   statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   stat: { flex: 1, borderRadius: radius.md, padding: spacing.md, alignItems: 'center' },
   statValue: { fontSize: font.heading, fontWeight: '900' },

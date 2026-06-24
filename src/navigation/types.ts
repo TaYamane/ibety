@@ -11,7 +11,12 @@ export type RootStackParamList = {
   OrganizerProfile: { organizerId: string };
   SalesReport: { opportunityId?: string } | undefined;
   VendorReview: { opportunityId?: string } | undefined;
+  VendorApplication: { opportunityId: string };
+  OrganizerApplications: undefined;
+  OrganizerOpportunities: undefined;
+  OrganizerOpportunityForm: { opportunityId?: string } | undefined;
   EditRequest: { opportunityId: string };
+  UsageGuide: undefined;
 };
 
 export type MainTabParamList = {
